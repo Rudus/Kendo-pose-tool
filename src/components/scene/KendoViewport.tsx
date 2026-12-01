@@ -50,6 +50,13 @@ export interface ProjectedPinMap {
   [annotationId: string]: [number, number]; // normalized [0..1, 0..1]
 }
 
+export interface GizmoScreenPos {
+  /** Normalized [0..1, 0..1] viewport coordinates of the active gizmo pivot */
+  x: number;
+  y: number;
+  isDragging: boolean;
+}
+
 export interface ViewportCaptureHandle {
   captureCurrentCanvasDataUrl: (transparentBg: boolean, pixelRatio?: number) => Promise<string>;
   getProjectedPins: () => ProjectedPinMap;
@@ -65,11 +72,15 @@ declare global {
 interface SceneControllerProps {
   onProjectedPinsUpdate: (pins: ProjectedPinMap) => void;
   onPlacePinOnTarget: (actorId: string, target: AnchorTargetType) => void;
+  onGizmoScreenPosUpdate?: (pos: GizmoScreenPos | null) => void;
 }
+
+const _gizmoProjVec = new THREE.Vector3();
 
 const SceneController: React.FC<SceneControllerProps> = ({
   onProjectedPinsUpdate,
   onPlacePinOnTarget,
+  onGizmoScreenPosUpdate,
 }) => {
   const { gl, scene, camera, size } = useThree();
   const orbitRef = useRef<any>(null);
@@ -84,6 +95,7 @@ const SceneController: React.FC<SceneControllerProps> = ({
     shoulderR: Vec3Tuple;
   } | null>(null);
   const lastProjectedJsonRef = useRef('');
+  const lastGizmoPosKeyRef = useRef('null');
 
   const frames = useStudioStore((s) => s.frames);
   const currentFrameIndex = useStudioStore((s) => s.currentFrameIndex);
@@ -242,6 +254,23 @@ const SceneController: React.FC<SceneControllerProps> = ({
     if (serialized !== lastProjectedJsonRef.current) {
       lastProjectedJsonRef.current = serialized;
       onProjectedPinsUpdate(pins);
+    }
+
+    if (onGizmoScreenPosUpdate) {
+      if (showGizmo && proxyRef.current) {
+        _gizmoProjVec.copy(proxyRef.current.position).project(camera);
+        const nx = (_gizmoProjVec.x + 1) * 0.5;
+        const ny = (1 - _gizmoProjVec.y) * 0.5;
+        const dragging = isDraggingGizmoRef.current;
+        const key = `${nx.toFixed(3)},${ny.toFixed(3)},${dragging ? 1 : 0}`;
+        if (key !== lastGizmoPosKeyRef.current) {
+          lastGizmoPosKeyRef.current = key;
+          onGizmoScreenPosUpdate({ x: nx, y: ny, isDragging: dragging });
+        }
+      } else if (lastGizmoPosKeyRef.current !== 'null') {
+        lastGizmoPosKeyRef.current = 'null';
+        onGizmoScreenPosUpdate(null);
+      }
     }
   });
 
@@ -740,11 +769,13 @@ const SceneController: React.FC<SceneControllerProps> = ({
 interface KendoViewportProps {
   onProjectedPinsUpdate: (pins: ProjectedPinMap) => void;
   onPlacePinOnTarget: (actorId: string, target: AnchorTargetType) => void;
+  onGizmoScreenPosUpdate?: (pos: GizmoScreenPos | null) => void;
 }
 
 export const KendoViewport: React.FC<KendoViewportProps> = ({
   onProjectedPinsUpdate,
   onPlacePinOnTarget,
+  onGizmoScreenPosUpdate,
 }) => {
   return (
     <Canvas
@@ -757,6 +788,7 @@ export const KendoViewport: React.FC<KendoViewportProps> = ({
       <SceneController
         onProjectedPinsUpdate={onProjectedPinsUpdate}
         onPlacePinOnTarget={onPlacePinOnTarget}
+        onGizmoScreenPosUpdate={onGizmoScreenPosUpdate}
       />
     </Canvas>
   );

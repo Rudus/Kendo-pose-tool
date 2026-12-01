@@ -474,25 +474,122 @@ body,
   font-size: 11px;
 }
 
+.gizmo-control-section {
+  background: linear-gradient(180deg, rgba(30, 58, 138, 0.14) 0%, rgba(15, 23, 42, 0.12) 100%);
+}
+
+.gizmo-hero-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 8px;
+  margin-bottom: 9px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.24) 0%, rgba(15, 23, 42, 0.85) 100%);
+  border: 1px solid rgba(96, 165, 250, 0.42);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+}
+
+.gizmo-hero-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gizmo-hero-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: rgba(59, 130, 246, 0.24);
+  border: 1px solid rgba(96, 165, 250, 0.48);
+  color: #93c5fd;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.gizmo-hero-title {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.25px;
+  text-transform: uppercase;
+  color: #f8fafc;
+  line-height: 1.15;
+}
+
+.gizmo-hero-sub {
+  font-size: 10px;
+  color: #93c5fd;
+  line-height: 1.2;
+}
+
+.gizmo-hero-header .segmented-mini {
+  flex-shrink: 0;
+}
+
+.gizmo-hero-header .segmented-mini button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 5px;
+  font-size: 10.5px;
+}
+
 .gizmo-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
+  gap: 6px;
 }
-.gizmo-pill {
-  padding: 5px 4px;
-  border-radius: 5px;
+
+.gizmo-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px 3px 6px;
+  border-radius: 8px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-input);
   color: #cbd5e1;
-  font-size: 11px;
-  font-weight: 600;
   cursor: pointer;
+  transition: transform 0.1s, border-color 0.12s, background 0.12s, color 0.12s, box-shadow 0.12s;
 }
-.gizmo-pill.active {
-  background: var(--accent);
-  border-color: var(--accent);
+
+.gizmo-tile:hover {
+  border-color: #60a5fa;
+  background: rgba(30, 41, 59, 0.95);
   color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.gizmo-tile.active {
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  border-color: #60a5fa;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.4);
+}
+
+.gizmo-tile.is-hide-tile {
+  color: #94a3b8;
+}
+
+.gizmo-tile-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+}
+
+.gizmo-tile-label {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
 }
 
 .fk-subbox {
@@ -1585,4 +1682,123 @@ body,
   font-size: 12px;
   font-weight: 600;
   width: 120px;
+}
+
+
+/* =========================================================
+   FLOATING VIEWPORT GIZMO MODE SWITCHER (ROTATE <-> MOVE)
+   ========================================================= */
+
+.gizmo-floating-switcher {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 5px 4px 9px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(100, 116, 139, 0.72);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(6px);
+  transition: opacity 0.14s ease, left 0.08s linear, top 0.08s linear;
+  user-select: none;
+}
+
+.gizmo-floating-switcher.is-dragging {
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+.gizmo-floating-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #cbd5e1;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gizmo-floating-pills {
+  display: inline-flex;
+  align-items: center;
+  background: #0b1120;
+  border: 1px solid #334155;
+  border-radius: 99px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.gizmo-floating-pills button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  border-radius: 99px;
+  background: transparent;
+  color: #94a3b8;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.gizmo-floating-pills button:hover {
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.gizmo-floating-pills button.active {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.gizmo-leader-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 21;
+  transition: opacity 0.14s ease;
+}
+
+.gizmo-leader-svg.is-dragging {
+  opacity: 0.2;
+}
+
+.dynamic-inspector-section {
+  background: rgba(30, 41, 59, 0.55);
+}
+
+.is-focused-section {
+  background: rgba(30, 58, 138, 0.14);
+}
+
+.hero-mode-badge {
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(59, 130, 246, 0.22);
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  color: #bfdbfe;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.hero-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.hero-check {
+  font-size: 10.5px;
+  color: #e2e8f0;
+  gap: 4px;
 }

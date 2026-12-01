@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { TopToolbar } from './components/ui/TopToolbar';
 import { LeftSidebar } from './components/ui/LeftSidebar';
 import { RightInspector } from './components/ui/RightInspector';
@@ -6,12 +6,25 @@ import { StepStrip } from './components/ui/StepStrip';
 import { ExportModal } from './components/ui/ExportModal';
 import { PhotoPoseModal, PhotoPoseModalMode } from './components/ui/PhotoPoseModal';
 import { StartupModeModal } from './components/ui/StartupModeModal';
-import { KendoViewport, ProjectedPinMap } from './components/scene/KendoViewport';
+import {
+  GizmoScreenPos,
+  KendoViewport,
+  ProjectedPinMap,
+} from './components/scene/KendoViewport';
 import { AnnotationOverlay } from './components/annotations/AnnotationOverlay';
-import { useStudioStore } from './store/useStudioStore';
+import { GizmoModeTarget, useStudioStore } from './store/useStudioStore';
 import { AnchorTargetType } from './types/kendo';
 import { BONE_DEFINITIONS } from './rig/skeleton';
-import { Eye, EyeOff, Layers, X } from 'lucide-react';
+import { Eye, EyeOff, Layers, Move, RotateCw, X } from 'lucide-react';
+
+const GIZMO_SHORT_LABELS: Partial<Record<GizmoModeTarget, string>> = {
+  weapon_ik: 'Shinai IK',
+  shoulders: 'Shoulders',
+  pelvis: 'Hips',
+  actor_root: 'Floor Pos',
+  foot_l: 'L-Foot',
+  foot_r: 'R-Foot',
+};
 
 const TARGET_FRIENDLY_LABELS: Partial<Record<AnchorTargetType, string>> = {
   head: 'Men',
@@ -30,6 +43,9 @@ const TARGET_FRIENDLY_LABELS: Partial<Record<AnchorTargetType, string>> = {
 
 export const App: React.FC = () => {
   const [projectedPins, setProjectedPins] = useState<ProjectedPinMap>({});
+  const [gizmoScreenPos, setGizmoScreenPos] = useState<GizmoScreenPos | null>(null);
+  const [frameSize, setFrameSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+  const paperFrameRef = useRef<HTMLDivElement>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [photoPoseMode, setPhotoPoseMode] = useState<PhotoPoseModalMode | null>(null);
   const [showStartupPrompt, setShowStartupPrompt] = useState(true);
@@ -37,6 +53,10 @@ export const App: React.FC = () => {
   const activeTool = useStudioStore((s) => s.activeTool);
   const activeColor = useStudioStore((s) => s.activeAnnotationColor);
   const selectedAnnotationId = useStudioStore((s) => s.selectedAnnotationId);
+  const selectedActorId = useStudioStore((s) => s.selectedActorId);
+  const selectedBone = useStudioStore((s) => s.selectedBone);
+  const gizmoTarget = useStudioStore((s) => s.gizmoTarget);
+  const weaponGizmoSpace = useStudioStore((s) => s.weaponGizmoSpace);
   const hoveredTarget = useStudioStore((s) => s.hoveredTarget);
   const isExporting = useStudioStore((s) => s.isExporting);
   const referenceUnderlay = useStudioStore((s) => s.referenceUnderlay);
@@ -45,6 +65,7 @@ export const App: React.FC = () => {
   const addAnnotation = useStudioStore((s) => s.addAnnotation);
   const deleteAnnotation = useStudioStore((s) => s.deleteAnnotation);
   const setActiveTool = useStudioStore((s) => s.setActiveTool);
+  const setWeaponGizmoSpace = useStudioStore((s) => s.setWeaponGizmoSpace);
   const undo = useStudioStore((s) => s.undo);
   const redo = useStudioStore((s) => s.redo);
 
@@ -87,11 +108,97 @@ export const App: React.FC = () => {
         deleteAnnotation(selectedAnnotationId);
       } else if (e.key === 'Escape') {
         setActiveTool('select_pose');
+      } else if (
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !exportOpen &&
+        !photoPoseMode &&
+        !showStartupPrompt &&
+        activeTool === 'select_pose' &&
+        gizmoTarget !== 'none'
+      ) {
+        const k = e.key.toLowerCase();
+        if (k === 'r') {
+          setWeaponGizmoSpace('rotate');
+        } else if (k === 'm' || k === 'g') {
+          setWeaponGizmoSpace('translate');
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [deleteAnnotation, redo, selectedAnnotationId, setActiveTool, undo]);
+  }, [
+    activeTool,
+    deleteAnnotation,
+    exportOpen,
+    gizmoTarget,
+    photoPoseMode,
+    redo,
+    selectedAnnotationId,
+    setActiveTool,
+    setWeaponGizmoSpace,
+    showStartupPrompt,
+    undo,
+  ]);
+
+  const activeGizmoLabel =
+    gizmoTarget === 'bone_fk' && selectedBone
+      ? (TARGET_FRIENDLY_LABELS[selectedBone] ?? BONE_DEFINITIONS[selectedBone]?.label ?? selectedBone)
+      : (GIZMO_SHORT_LABELS[gizmoTarget] ?? 'Gizmo');
+
+  useEffect(() => {
+    const el = paperFrameRef.current;
+    if (!el) return;
+    const updateSize = () => {
+      const rect = el.getBoundingClientRect();
+      setFrameSize({ w: rect.width, h: rect.height });
+    };
+    updateSize();
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const showFloatingGizmoSwitcher =
+    gizmoScreenPos !== null &&
+    !isExporting &&
+    activeTool === 'select_pose' &&
+    gizmoTarget !== 'none' &&
+    selectedActorId !== null &&
+    frameSize.w > 0 &&
+    frameSize.h > 0;
+
+  let gizmoAnchorX = 0;
+  let gizmoAnchorY = 0;
+  let gizmoPillX = 0;
+  let gizmoPillY = 0;
+
+  if (showFloatingGizmoSwitcher && gizmoScreenPos) {
+    gizmoAnchorX = gizmoScreenPos.x * frameSize.w;
+    gizmoAnchorY = gizmoScreenPos.y * frameSize.h;
+
+    const horizDir = gizmoScreenPos.x >= 0.5 ? 1 : -1;
+    const horizPush = Math.min(165, Math.max(95, frameSize.w * 0.16));
+    let rawPillX = gizmoAnchorX + horizDir * horizPush;
+    let rawPillY: number;
+
+    if (gizmoScreenPos.y < 0.24) {
+      rawPillY = gizmoAnchorY + 150;
+    } else if (gizmoScreenPos.y < 0.58) {
+      rawPillY = Math.min(gizmoAnchorY - 170, frameSize.h * 0.16);
+    } else if (frameSize.h - gizmoAnchorY >= 120) {
+      rawPillY = Math.max(gizmoAnchorY + 125, frameSize.h * 0.78);
+    } else {
+      rawPillY = gizmoAnchorY - 120;
+      rawPillX = gizmoAnchorX + horizDir * Math.max(175, frameSize.w * 0.22);
+    }
+
+    const padX = 108;
+    const padY = 28;
+    gizmoPillX = Math.max(padX, Math.min(frameSize.w - padX, rawPillX));
+    gizmoPillY = Math.max(padY, Math.min(frameSize.h - padY, rawPillY));
+  }
 
   return (
     <div className="studio-shell">
@@ -164,6 +271,7 @@ export const App: React.FC = () => {
           )}
 
           <div
+            ref={paperFrameRef}
             className="canvas-paper-frame"
             style={{
               cursor: hoveredTarget && activeTool === 'select_pose' ? 'pointer' : undefined,
@@ -181,8 +289,73 @@ export const App: React.FC = () => {
             <KendoViewport
               onProjectedPinsUpdate={setProjectedPins}
               onPlacePinOnTarget={handlePlacePinOnTarget}
+              onGizmoScreenPosUpdate={setGizmoScreenPos}
             />
             <AnnotationOverlay projectedPins={projectedPins} />
+
+            {showFloatingGizmoSwitcher && gizmoScreenPos && (
+              <>
+                <svg
+                  className={`gizmo-leader-svg ${gizmoScreenPos.isDragging ? 'is-dragging' : ''}`}
+                  width={frameSize.w}
+                  height={frameSize.h}
+                  viewBox={`0 0 ${frameSize.w} ${frameSize.h}`}
+                >
+                  <line
+                    x1={gizmoAnchorX}
+                    y1={gizmoAnchorY}
+                    x2={gizmoPillX}
+                    y2={gizmoPillY}
+                    stroke="rgba(100, 116, 139, 0.36)"
+                    strokeWidth={1.35}
+                    strokeDasharray="4 4"
+                    strokeLinecap="round"
+                  />
+                  <circle
+                    cx={gizmoAnchorX}
+                    cy={gizmoAnchorY}
+                    r={4.5}
+                    fill="rgba(59, 130, 246, 0.18)"
+                    stroke="rgba(59, 130, 246, 0.45)"
+                    strokeWidth={1.25}
+                  />
+                </svg>
+
+                <div
+                  className={`gizmo-floating-switcher ${gizmoScreenPos.isDragging ? 'is-dragging' : ''}`}
+                  style={{
+                    left: `${gizmoPillX}px`,
+                    top: `${gizmoPillY}px`,
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <span className="gizmo-floating-label" title="Selected Gizmo Target">
+                    {activeGizmoLabel}
+                  </span>
+                  <div className="gizmo-floating-pills">
+                    <button
+                      type="button"
+                      className={weaponGizmoSpace === 'rotate' ? 'active' : ''}
+                      onClick={() => setWeaponGizmoSpace('rotate')}
+                      title="Rotate mode (R)"
+                    >
+                      <RotateCw size={12} />
+                      <span>Rotate</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={weaponGizmoSpace === 'translate' ? 'active' : ''}
+                      onClick={() => setWeaponGizmoSpace('translate')}
+                      title="Move / Translate mode (M)"
+                    >
+                      <Move size={12} />
+                      <span>Move</span>
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
           {hoveredTarget && !isExporting && (

@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useStudioStore } from '../../store/useStudioStore';
 import { BUILTIN_KENDO_PRESETS } from '../../rig/presets';
-import { CustomPosePreset } from '../../types/kendo';
+import { CustomPosePreset, HakamaMode, WeaponType } from '../../types/kendo';
 
 interface LeftSidebarProps {
   onOpenPhotoPoseModal: () => void;
@@ -25,6 +25,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
 }) => {
   const [poseLibraryOpen, setPoseLibraryOpen] = useState(false);
   const [dojoGuidesOpen, setDojoGuidesOpen] = useState(false);
+  const [equipmentOpen, setEquipmentOpen] = useState(true);
   const [presetCategory, setPresetCategory] = useState<
     'all' | 'kamae' | 'attack' | 'defense' | 'etiquette' | 'custom'
   >('all');
@@ -35,11 +36,15 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   const selectedActorId = useStudioStore((s) => s.selectedActorId);
   const dojoGuides = useStudioStore((s) => s.dojoGuides);
   const customPresets = useStudioStore((s) => s.customPresets);
+  const outlineThickness = useStudioStore((s) => s.outlineThickness);
+  const inkOrganic = useStudioStore((s) => s.inkOrganic);
+  const showSkeletonJoints = useStudioStore((s) => s.showSkeletonJoints);
 
   const selectActor = useStudioStore((s) => s.selectActor);
   const addActor = useStudioStore((s) => s.addActor);
   const removeActor = useStudioStore((s) => s.removeActor);
   const updateActor = useStudioStore((s) => s.updateActor);
+  const updateActorEquipment = useStudioStore((s) => s.updateActorEquipment);
   const resetPairToIssokuItto = useStudioStore((s) => s.resetPairToIssokuItto);
   const applyPosePreset = useStudioStore((s) => s.applyPosePreset);
   const saveCustomPreset = useStudioStore((s) => s.saveCustomPreset);
@@ -47,6 +52,9 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   const updateDojoGuides = useStudioStore((s) => s.updateDojoGuides);
   const stampActorFootprints = useStudioStore((s) => s.stampActorFootprints);
   const clearFootprints = useStudioStore((s) => s.clearFootprints);
+  const setOutlineThickness = useStudioStore((s) => s.setOutlineThickness);
+  const setInkOrganic = useStudioStore((s) => s.setInkOrganic);
+  const setShowSkeletonJoints = useStudioStore((s) => s.setShowSkeletonJoints);
 
   const currentFrame = frames[currentFrameIndex] ?? frames[0];
   const actors = currentFrame?.actors ?? [];
@@ -337,6 +345,161 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           </>
         )}
       </section>
+
+      {/* SECTION 4: BOGU, HAKAMA & WEAPON (MOVED FROM RIGHT INSPECTOR) */}
+      {selectedActor && (
+        <section className={`panel-section ${equipmentOpen ? '' : 'collapsed-section'}`}>
+          <div className="section-header collapsible-row">
+            <button
+              type="button"
+              className="collapsible-header-btn"
+              aria-expanded={equipmentOpen}
+              onClick={() => setEquipmentOpen((v) => !v)}
+            >
+              {equipmentOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+              <h3>Bogu, Hakama &amp; Weapon</h3>
+              <span className="section-count-pill">{selectedActor.name}</span>
+            </button>
+          </div>
+
+          {equipmentOpen && (
+            <>
+              <div className="field-row">
+                <label>Weapon</label>
+                <select
+                  value={selectedActor.equipment.weaponType}
+                  onChange={(e) =>
+                    updateActorEquipment(selectedActor.id, {
+                      weaponType: e.target.value as WeaponType,
+                    })
+                  }
+                >
+                  <option value="shinai">Shinai (with Tsuru &amp; Nakayui)</option>
+                  <option value="bokuto">Bokuto (Tachi — Kata)</option>
+                  <option value="kodachi">Kodachi (Short — Kata)</option>
+                  <option value="none">Unarmed (Reiho)</option>
+                </select>
+              </div>
+
+              <div className="field-row">
+                <label>Hakama View</label>
+                <select
+                  value={selectedActor.equipment.hakamaMode}
+                  onChange={(e) =>
+                    updateActorEquipment(selectedActor.id, {
+                      hakamaMode: e.target.value as HakamaMode,
+                    })
+                  }
+                >
+                  <option value="solid">Full Pleated Hakama</option>
+                  <option value="xray">X-Ray / Dashed (Show Knees &amp; Feet!)</option>
+                  <option value="hidden">Hidden (Bare Legs)</option>
+                </select>
+              </div>
+
+              <div className="checkbox-grid two-col">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={selectedActor.equipment.men}
+                    onChange={(e) =>
+                      updateActorEquipment(selectedActor.id, { men: e.target.checked })
+                    }
+                  />
+                  <span>Men</span>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={selectedActor.equipment.doArmor}
+                    onChange={(e) =>
+                      updateActorEquipment(selectedActor.id, { doArmor: e.target.checked })
+                    }
+                  />
+                  <span>Do</span>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={selectedActor.equipment.koteL}
+                    onChange={(e) =>
+                      updateActorEquipment(selectedActor.id, { koteL: e.target.checked })
+                    }
+                  />
+                  <span>Hidari-Kote (L)</span>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={selectedActor.equipment.koteR}
+                    onChange={(e) =>
+                      updateActorEquipment(selectedActor.id, { koteR: e.target.checked })
+                    }
+                  />
+                  <span>Migi-Kote (R)</span>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={selectedActor.equipment.tare}
+                    onChange={(e) =>
+                      updateActorEquipment(selectedActor.id, { tare: e.target.checked })
+                    }
+                  />
+                  <span>Tare</span>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={selectedActor.equipment.kendogi}
+                    onChange={(e) =>
+                      updateActorEquipment(selectedActor.id, { kendogi: e.target.checked })
+                    }
+                  />
+                  <span>Kendogi</span>
+                </label>
+              </div>
+
+              <hr className="subtle-divider" />
+
+              <div className="slider-row">
+                <span>Ink Line Weight</span>
+                <input
+                  type="range"
+                  min={0.3}
+                  max={2.2}
+                  step={0.1}
+                  value={outlineThickness}
+                  onChange={(e) => setOutlineThickness(parseFloat(e.target.value))}
+                />
+                <span className="val-tag">{outlineThickness.toFixed(1)}x</span>
+              </div>
+
+              <div className="slider-row">
+                <span>Ink Brush Feel</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={inkOrganic}
+                  onChange={(e) => setInkOrganic(parseFloat(e.target.value))}
+                />
+                <span className="val-tag">{Math.round(inkOrganic * 100)}%</span>
+              </div>
+
+              <label className="inline-check mt-xs">
+                <input
+                  type="checkbox"
+                  checked={showSkeletonJoints}
+                  onChange={(e) => setShowSkeletonJoints(e.target.checked)}
+                />
+                <span>Show Interactive Joint Dots in Viewport</span>
+              </label>
+            </>
+          )}
+        </section>
+      )}
     </aside>
   );
 };
