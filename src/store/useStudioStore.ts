@@ -149,6 +149,15 @@ export type GizmoModeTarget =
 
 export type CameraPresetName = 'side' | 'three_quarter' | 'top' | 'front' | 'flip_side';
 
+export interface ReferenceUnderlayState {
+  dataUrl: string;
+  opacity: number;
+  visible: boolean;
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+}
+
 interface StudioState {
   projectName: string;
   renderStyle: RenderStyle;
@@ -177,6 +186,7 @@ interface StudioState {
   cameraPresetTrigger: { preset: CameraPresetName; nonce: number };
   isExporting: boolean;
   hoveredTarget: HoveredSceneTarget | null;
+  referenceUnderlay: ReferenceUnderlayState | null;
 
   // Actions
   setProjectName: (name: string) => void;
@@ -189,6 +199,8 @@ interface StudioState {
   triggerCameraPreset: (preset: CameraPresetName) => void;
   setIsExporting: (exporting: boolean) => void;
   setHoveredTarget: (target: HoveredSceneTarget | null) => void;
+  setReferenceUnderlay: (underlay: ReferenceUnderlayState | null) => void;
+  updateReferenceUnderlay: (partial: Partial<ReferenceUnderlayState>) => void;
 
   // Selection & Tools
   selectActor: (actorId: string | null) => void;
@@ -213,6 +225,13 @@ interface StudioState {
   updateActorEquipment: (actorId: string, partial: Partial<EquipmentConfig>) => void;
   updateActorPose: (actorId: string, updater: (pose: MannequinPose) => void, recordHistory?: boolean) => void;
   applyPosePreset: (actorId: string, pose: MannequinPose) => void;
+  applyPhotoPose: (actorId: string, pose: MannequinPose, rotationY?: number) => void;
+  addActorFromPhoto: (
+    name: string,
+    roleStyle: RoleStyle,
+    pose: MannequinPose,
+    rotationY?: number
+  ) => void;
   setWeaponGripModeSeamless: (actorId: string, mode: WeaponGripMode) => void;
   setLegIkSeamless: (actorId: string, enabled: boolean) => void;
   stampActorFootprints: (actorId: string, dashed?: boolean) => void;
@@ -278,6 +297,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
     cameraPresetTrigger: { preset: 'side', nonce: 0 },
     isExporting: false,
     hoveredTarget: null,
+    referenceUnderlay: null,
 
     setProjectName: (projectName) => set({ projectName }),
     setRenderStyle: (renderStyle) => set({ renderStyle }),
@@ -292,6 +312,13 @@ export const useStudioStore = create<StudioState>((set, get) => {
     setIsExporting: (isExporting) =>
       set((s) => ({ isExporting, hoveredTarget: isExporting ? null : s.hoveredTarget })),
     setHoveredTarget: (hoveredTarget) => set({ hoveredTarget }),
+    setReferenceUnderlay: (referenceUnderlay) => set({ referenceUnderlay }),
+    updateReferenceUnderlay: (partial) =>
+      set((s) => ({
+        referenceUnderlay: s.referenceUnderlay
+          ? { ...s.referenceUnderlay, ...partial }
+          : null,
+      })),
 
     selectActor: (actorId) => set({ selectedActorId: actorId }),
     selectBoneForFk: (actorId, bone) =>
@@ -474,6 +501,64 @@ export const useStudioStore = create<StudioState>((set, get) => {
               }
         ),
       }));
+    },
+
+    applyPhotoPose: (actorId, pose, rotationY) => {
+      get().pushHistory();
+      set((s) => ({
+        selectedActorId: actorId,
+        frames: s.frames.map((f, idx) =>
+          idx !== s.currentFrameIndex
+            ? f
+            : {
+                ...f,
+                actors: f.actors.map((a) =>
+                  a.id === actorId
+                    ? {
+                        ...a,
+                        pose: clonePose(pose),
+                        ...(rotationY !== undefined ? { rotationY } : {}),
+                      }
+                    : a
+                ),
+              }
+        ),
+      }));
+    },
+
+    addActorFromPhoto: (name, roleStyle, pose, rotationY) => {
+      get().pushHistory();
+      set((s) => {
+        let addedActorId: string | null = null;
+        const frames = s.frames.map((f, idx) => {
+          if (idx !== s.currentFrameIndex) return f;
+          const count = f.actors.length;
+          const posX = count === 0 ? -1.18 : count === 1 ? 1.18 : 0;
+          const offsetZ = count >= 2 ? (count - 1) * 0.65 : 0;
+          const finalRotY =
+            rotationY !== undefined ? rotationY : posX <= 0 ? Math.PI / 2 : -Math.PI / 2;
+          const finalName =
+            name.trim() ||
+            (roleStyle === 'motodachi_black'
+              ? `Motodachi ${count + 1}`
+              : `Kakarite ${count + 1}`);
+          const newActor = createActor(
+            finalName,
+            roleStyle,
+            [posX, 0, offsetZ],
+            finalRotY,
+            pose
+          );
+          addedActorId = newActor.id;
+          return { ...f, actors: [...f.actors, newActor] };
+        });
+        return {
+          frames,
+          selectedActorId: addedActorId ?? s.selectedActorId,
+          gizmoTarget: 'actor_root',
+          activeTool: 'select_pose',
+        };
+      });
     },
 
     setWeaponGripModeSeamless: (actorId, mode) => {

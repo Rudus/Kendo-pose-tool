@@ -4,11 +4,14 @@ import { LeftSidebar } from './components/ui/LeftSidebar';
 import { RightInspector } from './components/ui/RightInspector';
 import { StepStrip } from './components/ui/StepStrip';
 import { ExportModal } from './components/ui/ExportModal';
+import { PhotoPoseModal, PhotoPoseModalMode } from './components/ui/PhotoPoseModal';
+import { StartupModeModal } from './components/ui/StartupModeModal';
 import { KendoViewport, ProjectedPinMap } from './components/scene/KendoViewport';
 import { AnnotationOverlay } from './components/annotations/AnnotationOverlay';
 import { useStudioStore } from './store/useStudioStore';
 import { AnchorTargetType } from './types/kendo';
 import { BONE_DEFINITIONS } from './rig/skeleton';
+import { Eye, EyeOff, Layers, X } from 'lucide-react';
 
 const TARGET_FRIENDLY_LABELS: Partial<Record<AnchorTargetType, string>> = {
   head: 'Men',
@@ -28,12 +31,17 @@ const TARGET_FRIENDLY_LABELS: Partial<Record<AnchorTargetType, string>> = {
 export const App: React.FC = () => {
   const [projectedPins, setProjectedPins] = useState<ProjectedPinMap>({});
   const [exportOpen, setExportOpen] = useState(false);
+  const [photoPoseMode, setPhotoPoseMode] = useState<PhotoPoseModalMode | null>(null);
+  const [showStartupPrompt, setShowStartupPrompt] = useState(true);
 
   const activeTool = useStudioStore((s) => s.activeTool);
   const activeColor = useStudioStore((s) => s.activeAnnotationColor);
   const selectedAnnotationId = useStudioStore((s) => s.selectedAnnotationId);
   const hoveredTarget = useStudioStore((s) => s.hoveredTarget);
   const isExporting = useStudioStore((s) => s.isExporting);
+  const referenceUnderlay = useStudioStore((s) => s.referenceUnderlay);
+  const updateReferenceUnderlay = useStudioStore((s) => s.updateReferenceUnderlay);
+  const setReferenceUnderlay = useStudioStore((s) => s.setReferenceUnderlay);
   const addAnnotation = useStudioStore((s) => s.addAnnotation);
   const deleteAnnotation = useStudioStore((s) => s.deleteAnnotation);
   const setActiveTool = useStudioStore((s) => s.setActiveTool);
@@ -87,10 +95,16 @@ export const App: React.FC = () => {
 
   return (
     <div className="studio-shell">
-      <TopToolbar onOpenExportModal={() => setExportOpen(true)} />
+      <TopToolbar
+        onOpenExportModal={() => setExportOpen(true)}
+        onOpenPhotoPoseModal={() => setPhotoPoseMode('pose_existing')}
+      />
 
       <div className="studio-workspace">
-        <LeftSidebar />
+        <LeftSidebar
+          onOpenPhotoPoseModal={() => setPhotoPoseMode('pose_existing')}
+          onAddKenshiFromPhoto={() => setPhotoPoseMode('add_new')}
+        />
 
         <main className="viewport-stage">
           {activeTool !== 'select_pose' && (
@@ -108,12 +122,62 @@ export const App: React.FC = () => {
             </div>
           )}
 
+          {referenceUnderlay && !isExporting && (
+            <div className="reference-underlay-bar">
+              <Layers size={13} />
+              <span>Reference Underlay</span>
+              <button
+                className="btn-mini"
+                onClick={() => updateReferenceUnderlay({ visible: !referenceUnderlay.visible })}
+                title={referenceUnderlay.visible ? 'Hide underlay' : 'Show underlay'}
+              >
+                {referenceUnderlay.visible ? <Eye size={12} /> : <EyeOff size={12} />}
+              </button>
+              {referenceUnderlay.visible && (
+                <input
+                  type="range"
+                  min={0.08}
+                  max={0.75}
+                  step={0.04}
+                  value={referenceUnderlay.opacity}
+                  onChange={(e) =>
+                    updateReferenceUnderlay({ opacity: Number(e.target.value) })
+                  }
+                  title="Reference photo opacity"
+                />
+              )}
+              <button
+                className="btn-mini"
+                onClick={() => setPhotoPoseMode('pose_existing')}
+                title="Open Photo-to-Pose editor"
+              >
+                Edit
+              </button>
+              <button
+                className="btn-mini danger"
+                onClick={() => setReferenceUnderlay(null)}
+                title="Remove reference underlay"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          )}
+
           <div
             className="canvas-paper-frame"
             style={{
               cursor: hoveredTarget && activeTool === 'select_pose' ? 'pointer' : undefined,
             }}
           >
+            {referenceUnderlay && referenceUnderlay.visible && !isExporting && (
+              <img
+                src={referenceUnderlay.dataUrl}
+                alt=""
+                className="main-viewport-underlay-img"
+                style={{ opacity: referenceUnderlay.opacity }}
+                draggable={false}
+              />
+            )}
             <KendoViewport
               onProjectedPinsUpdate={setProjectedPins}
               onPlacePinOnTarget={handlePlacePinOnTarget}
@@ -136,6 +200,21 @@ export const App: React.FC = () => {
       <StepStrip />
 
       {exportOpen && <ExportModal onClose={() => setExportOpen(false)} />}
+      {photoPoseMode && (
+        <PhotoPoseModal
+          mode={photoPoseMode}
+          onClose={() => setPhotoPoseMode(null)}
+        />
+      )}
+      {showStartupPrompt && (
+        <StartupModeModal
+          onChoosePhoto={() => {
+            setShowStartupPrompt(false);
+            setPhotoPoseMode('pose_existing');
+          }}
+          onChooseManual={() => setShowStartupPrompt(false)}
+        />
+      )}
     </div>
   );
 };

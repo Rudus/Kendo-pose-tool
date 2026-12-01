@@ -37,6 +37,7 @@ interface MannequinProps {
   showJoints: boolean;
   isGhost?: boolean;
   isExporting?: boolean;
+  interactive?: boolean;
   onPlacePinOnTarget?: (actorId: string, target: AnchorTargetType) => void;
 }
 
@@ -49,6 +50,7 @@ export const Mannequin: React.FC<MannequinProps> = ({
   showJoints,
   isGhost = false,
   isExporting = false,
+  interactive = true,
   onPlacePinOnTarget,
 }) => {
   const activeTool = useStudioStore((s) => s.activeTool);
@@ -170,6 +172,7 @@ export const Mannequin: React.FC<MannequinProps> = ({
   }, []);
 
   const shouldIgnoreClick = (e: any) =>
+    !interactive ||
     isGhost ||
     gizmoInteractionState.isDragging ||
     gizmoInteractionState.isHoveringGizmo ||
@@ -177,9 +180,14 @@ export const Mannequin: React.FC<MannequinProps> = ({
     (typeof e?.delta === 'number' && e.delta > 4);
 
   const isTargetHovered = (target: AnchorTargetType | 'foot_l' | 'foot_r') =>
-    !isGhost && !isExporting && hoveredTarget?.actorId === actor.id && hoveredTarget?.target === target;
+    interactive &&
+    !isGhost &&
+    !isExporting &&
+    hoveredTarget?.actorId === actor.id &&
+    hoveredTarget?.target === target;
 
   const isWeaponHovered =
+    interactive &&
     !isGhost &&
     !isExporting &&
     hoveredTarget?.actorId === actor.id &&
@@ -194,6 +202,7 @@ export const Mannequin: React.FC<MannequinProps> = ({
     label: string
   ) => {
     if (
+      !interactive ||
       isGhost ||
       isExporting ||
       gizmoInteractionState.isDragging ||
@@ -206,7 +215,7 @@ export const Mannequin: React.FC<MannequinProps> = ({
   };
 
   const handleHoverOut = (e: any, target: AnchorTargetType | 'foot_l' | 'foot_r') => {
-    if (isGhost) return;
+    if (!interactive || isGhost) return;
     e.stopPropagation();
     const cur = useStudioStore.getState().hoveredTarget;
     if (cur && cur.actorId === actor.id && cur.target === target) {
@@ -568,8 +577,8 @@ export const Mannequin: React.FC<MannequinProps> = ({
         </group>
       )}
 
-      {/* INTERACTIVE JOINT HANDLES (Studio Edit Mode Only) */}
-      {isSelected && showJoints && !isGhost && !isExporting && (
+      {/* INTERACTIVE JOINT HANDLES (Studio Edit Mode or Non-Interactive 3D Preview) */}
+      {(isSelected || !interactive) && showJoints && !isGhost && !isExporting && (
         <group>
           {BONE_ORDER.map((bName) => {
             const isSelectedJoint = gizmoTarget === 'bone_fk' && selectedBone === bName;

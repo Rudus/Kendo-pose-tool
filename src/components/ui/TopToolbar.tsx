@@ -14,6 +14,7 @@ import {
   StickyNote,
   Sparkles,
   Check,
+  Camera,
 } from 'lucide-react';
 import { ActiveTool, useStudioStore } from '../../store/useStudioStore';
 import { AnnotationColor, RenderStyle, StudioProjectFile } from '../../types/kendo';
@@ -21,9 +22,13 @@ import { copyIllustrationToClipboard } from '../../export/exporter';
 
 interface TopToolbarProps {
   onOpenExportModal: () => void;
+  onOpenPhotoPoseModal: () => void;
 }
 
-export const TopToolbar: React.FC<TopToolbarProps> = ({ onOpenExportModal }) => {
+export const TopToolbar: React.FC<TopToolbarProps> = ({
+  onOpenExportModal,
+  onOpenPhotoPoseModal,
+}) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copying' | 'copied'>('idle');
 
@@ -122,6 +127,14 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({ onOpenExportModal }) => 
         >
           <Sparkles size={14} />
           <span>4-Step Demo</span>
+        </button>
+        <button
+          className="btn btn-accent-outline"
+          onClick={onOpenPhotoPoseModal}
+          title="Pose the selected Kenshi from an imported photo (AI detection + manual joint & Shinai pins)"
+        >
+          <Camera size={14} />
+          <span>Pose from Photo</span>
         </button>
       </div>
 

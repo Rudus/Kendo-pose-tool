@@ -100,6 +100,7 @@ const SceneController: React.FC<SceneControllerProps> = ({
   const activeTool = useStudioStore((s) => s.activeTool);
   const cameraPresetTrigger = useStudioStore((s) => s.cameraPresetTrigger);
   const isExporting = useStudioStore((s) => s.isExporting);
+  const referenceUnderlay = useStudioStore((s) => s.referenceUnderlay);
 
   const pushHistory = useStudioStore((s) => s.pushHistory);
   const updateActor = useStudioStore((s) => s.updateActor);
@@ -616,7 +617,9 @@ const SceneController: React.FC<SceneControllerProps> = ({
 
   return (
     <>
-      <color attach="background" args={['#ffffff']} />
+      {(!referenceUnderlay?.visible || isExporting) && (
+        <color attach="background" args={['#ffffff']} />
+      )}
 
       {isOrthographic ? (
         <OrthographicCamera
